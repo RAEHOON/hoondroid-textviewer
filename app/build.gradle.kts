@@ -19,8 +19,8 @@ android {
         applicationId = "app.txtviewer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     signingConfigs {
         if (keystoreFile.exists()) create("release") {
@@ -60,4 +60,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.media:media:1.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // 광고(AdMob)와 광고 제거 구매(Google Play 결제)
+    implementation("com.google.android.gms:play-services-ads:25.5.0")
+    implementation("com.android.billingclient:billing-ktx:8.3.0")
 }

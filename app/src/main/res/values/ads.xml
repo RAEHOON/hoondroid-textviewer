@@ -1,0 +1,10 @@
+<resources>
+    <!--
+        지금 값은 Google 이 공개한 "테스트 광고" ID 입니다 (누구나 쓰는 값, 수익 없음).
+        출시 전에 AdMob(https://admob.google.com)에서 앱을 등록하고 받은 내 ID 두 개로 바꿔야 합니다.
+        admob_app_id    : 앱 ID        (ca-app-pub-숫자~숫자)
+        admob_banner_id : 배너 광고 단위 ID (ca-app-pub-숫자/숫자)
+    -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/9214589741</string>
+</resources>

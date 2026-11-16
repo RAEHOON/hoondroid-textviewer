@@ -45,6 +45,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -154,6 +155,9 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var zipFor by remember { mutableStateOf<TxtFile?>(null) }
+    val adsRemoved by Ads.removed.collectAsState()
+    var removeAds by remember { mutableStateOf(false) }
+    if (removeAds) RemoveAdsDialog(onDismiss = { removeAds = false })
     zipFor?.let { z -> ZipDialog(z, onDismiss = { zipFor = null }, onOpen = { p -> zipFor = null; onOpen(p) }) }
 
     val counts = remember(files, books) {
@@ -223,6 +227,11 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                                 text = { Text("숨긴 폴더 ${hidden.size}개 다시 보이기") },
                                 onClick = { Store.unhideAll(); sortMenu = false },
                             )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(if (adsRemoved) "광고 제거됨" else "광고 제거") },
+                                onClick = { removeAds = true; sortMenu = false },
+                            )
                         }
                     }
                     IconButton(onClick = { if (granted) Library.refresh(ctx) }, enabled = !scanning) {
@@ -231,6 +240,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 },
             )
         },
+        bottomBar = { AdBanner() },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             if (!granted) {
