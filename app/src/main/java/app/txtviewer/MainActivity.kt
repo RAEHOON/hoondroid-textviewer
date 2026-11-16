@@ -123,7 +123,7 @@ private fun requestAllFilesAccess(ctx: Context) {
     }
 }
 
-private val FILTERS = listOf("전체", "읽는 중", "안 읽음", "다 읽음")
+private val FILTERS = listOf("전체", "읽는 중", "안 읽음", "다 읽음", "압축파일")
 private val SORTS = listOf("이름순", "최근 읽은 순", "파일 수정일순", "크기순")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,11 +153,13 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    var zipFor by remember { mutableStateOf<TxtFile?>(null) }
+    zipFor?.let { z -> ZipDialog(z, onDismiss = { zipFor = null }, onOpen = { p -> zipFor = null; onOpen(p) }) }
 
     val counts = remember(files, books) {
-        val c = IntArray(4)
+        val c = IntArray(5)
         c[0] = files.size
-        for (f in files) when (books[f.path].status()) {
+        for (f in files) if (f.isZip) c[4]++ else when (books[f.path].status()) {
             ReadStatus.READING -> c[1]++
             ReadStatus.UNREAD -> c[2]++
             ReadStatus.FINISHED -> c[3]++
@@ -168,9 +170,10 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
         var list = files.asSequence()
         if (query.isNotBlank()) list = list.filter { it.name.contains(query.trim(), ignoreCase = true) }
         list = when (filter) {
-            1 -> list.filter { books[it.path].status() == ReadStatus.READING }
-            2 -> list.filter { books[it.path].status() == ReadStatus.UNREAD }
-            3 -> list.filter { books[it.path].status() == ReadStatus.FINISHED }
+            1 -> list.filter { !it.isZip && books[it.path].status() == ReadStatus.READING }
+            2 -> list.filter { !it.isZip && books[it.path].status() == ReadStatus.UNREAD }
+            3 -> list.filter { !it.isZip && books[it.path].status() == ReadStatus.FINISHED }
+            4 -> list.filter { it.isZip }
             else -> list
         }
         when (sort) {
@@ -267,7 +270,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (scanning) CircularProgressIndicator()
                     else Text(
-                        if (files.isEmpty()) "txt 파일을 찾지 못했습니다." else "해당하는 파일이 없습니다.",
+                        if (files.isEmpty()) "txt·zip 파일을 찾지 못했습니다." else "해당하는 파일이 없습니다.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -281,7 +284,7 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(visible, key = { it.path }) { f ->
-                        FileCard(f, books[f.path], onOpen = { onOpen(f.path) })
+                        FileCard(f, books[f.path], onOpen = { if (f.isZip) zipFor = f else onOpen(f.path) })
                     }
                 }
             }
@@ -314,7 +317,7 @@ private fun FileCard(f: TxtFile, state: BookState?, onOpen: () -> Unit) {
                 Text(
                     f.name.removeSuffix(".txt").removeSuffix(".TXT"),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (status == ReadStatus.UNREAD) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (status == ReadStatus.UNREAD && !f.isZip) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (status == ReadStatus.FINISHED) scheme.onSurfaceVariant else scheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -322,7 +325,7 @@ private fun FileCard(f: TxtFile, state: BookState?, onOpen: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    when (status) {
+                    if (f.isZip) "압축파일" else when (status) {
                         ReadStatus.UNREAD -> "안 읽음"
                         ReadStatus.READING -> "${(state!!.progress * 100).toInt()}%"
                         ReadStatus.FINISHED -> "다 읽음"
@@ -352,11 +355,11 @@ private fun FileCard(f: TxtFile, state: BookState?, onOpen: () -> Unit) {
                 )
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (status != ReadStatus.UNREAD) DropdownMenuItem(
+                if (status != ReadStatus.UNREAD && !f.isZip) DropdownMenuItem(
                     text = { Text("안 읽음으로 되돌리기 (처음부터)") },
                     onClick = { Store.markUnread(f.path); menu = false },
                 )
-                if (status != ReadStatus.FINISHED) DropdownMenuItem(
+                if (status != ReadStatus.FINISHED && !f.isZip) DropdownMenuItem(
                     text = { Text("다 읽음으로 표시") },
                     onClick = { Store.markFinished(f.path); menu = false },
                 )

@@ -269,6 +269,8 @@ object Store {
 
 data class TxtFile(val path: String, val name: String, val size: Long, val modified: Long) {
     val folder: String get() = path.substringBeforeLast('/', "")
+    /** zip 압축파일 (누르면 안의 파일 목록을 보여 준다) */
+    val isZip: Boolean get() = name.endsWith(".zip", ignoreCase = true)
 }
 
 object Library {
@@ -329,7 +331,7 @@ object Library {
                                 // Android/data, Android/obb 는 접근이 막혀 있고 책이 있을 곳도 아니다
                                 if (dir == root && name == "Android") continue
                                 stack.addLast(f)
-                            } else if (name.endsWith(".txt", ignoreCase = true)) {
+                            } else if (name.endsWith(".txt", ignoreCase = true) || name.endsWith(".zip", ignoreCase = true)) {
                                 val size = f.length()
                                 if (size > 0 && seen.add(f.absolutePath)) {
                                     found += TxtFile(f.absolutePath, name, size, f.lastModified())
