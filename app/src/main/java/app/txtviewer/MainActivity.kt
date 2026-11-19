@@ -206,7 +206,12 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                    } else Text("훈's텍뷰")
+                    } else Text(
+                        "출처모를당신의그텍스트파일내가읽어줄게요텍스트뷰어",
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 actions = {
                     IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
