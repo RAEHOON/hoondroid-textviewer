@@ -125,6 +125,8 @@ private fun requestAllFilesAccess(ctx: Context) {
 }
 
 private val FILTERS = listOf("전체", "읽는 중", "안 읽음", "다 읽음", "압축파일")
+/** 스토어 등록정보에 넣은 것과 같은 주소 (Google 사이트 도구에 게시) */
+private const val PRIVACY_URL = "https://sites.google.com/view/hoons-textviewer-privacy"
 private val SORTS = listOf("이름순", "최근 읽은 순", "파일 수정일순", "크기순")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -236,6 +238,19 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                             DropdownMenuItem(
                                 text = { Text(if (adsRemoved) "광고 제거됨" else "광고 제거") },
                                 onClick = { removeAds = true; sortMenu = false },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("개인정보처리방침") },
+                                onClick = {
+                                    sortMenu = false
+                                    // 브라우저가 없는 기기에서도 앱이 죽지 않게 한다
+                                    runCatching {
+                                        ctx.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
