@@ -1,4 +1,4 @@
-package app.txtviewer
+package com.hoondroid.textviewer
 
 import android.widget.Toast
 import androidx.compose.foundation.clickable

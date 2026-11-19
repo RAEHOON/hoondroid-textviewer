@@ -12,11 +12,11 @@ val keystoreFile = rootProject.file("keystore.properties")
 val keystore = Properties().apply { if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) } }
 
 android {
-    namespace = "app.txtviewer"
+    namespace = "com.hoondroid.textviewer"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.txtviewer"
+        applicationId = "com.hoondroid.textviewer"
         minSdk = 26
         targetSdk = 36
         versionCode = 3

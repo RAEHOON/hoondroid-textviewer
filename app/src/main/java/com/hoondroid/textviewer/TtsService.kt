@@ -1,4 +1,4 @@
-package app.txtviewer
+package com.hoondroid.textviewer
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -420,12 +420,12 @@ class TtsService : Service(), TextToSpeech.OnInitListener {
         fun cleanForSpeech(text: String): String =
             text.replace(DECORATION, " ").replace(RULES, " ").trim()
 
-        const val ACTION_PLAY = "app.txtviewer.PLAY"
-        const val ACTION_PAUSE = "app.txtviewer.PAUSE"
-        const val ACTION_NEXT = "app.txtviewer.NEXT"
-        const val ACTION_PREV = "app.txtviewer.PREV"
-        const val ACTION_STOP = "app.txtviewer.STOP"
-        const val ACTION_RELOAD = "app.txtviewer.RELOAD"   // 음성 엔진을 바꿨을 때
+        const val ACTION_PLAY = "com.hoondroid.textviewer.PLAY"
+        const val ACTION_PAUSE = "com.hoondroid.textviewer.PAUSE"
+        const val ACTION_NEXT = "com.hoondroid.textviewer.NEXT"
+        const val ACTION_PREV = "com.hoondroid.textviewer.PREV"
+        const val ACTION_STOP = "com.hoondroid.textviewer.STOP"
+        const val ACTION_RELOAD = "com.hoondroid.textviewer.RELOAD"   // 음성 엔진을 바꿨을 때
         const val EXTRA_INDEX = "index"
         private const val CHANNEL = "tts"
         private const val NOTIFICATION_ID = 1

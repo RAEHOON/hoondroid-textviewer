@@ -1,4 +1,4 @@
-package app.txtviewer
+package com.hoondroid.textviewer
 
 import android.Manifest
 import android.content.Context
