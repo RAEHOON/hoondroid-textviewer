@@ -1,0 +1,206 @@
+<title>텍스트뷰어 기능 안내서</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 레이아웃: 책의 차례처럼 위에서 아래로 읽는 한 단 문서. 기능마다 설명 글 + 휴대폰 화면 2~3장. */
+:root {
+  --bg: #f6f4ee;
+  --surface: #ffffff;
+  --ink: #1d2623;
+  --muted: #5d6965;
+  --line: #d9d6cb;
+  --accent: #2f5d50;        /* 앱 아이콘의 녹색 */
+  --accent-soft: #e2ebe6;
+  --shot-edge: #c9c6ba;
+  --display: "Gowun Batang", "Noto Serif KR", "Batang", serif;
+  --body: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151a18; --surface: #1e2522; --ink: #e8ece9; --muted: #9eaaa5; --line: #323b37;
+    --accent: #8fc7b3; --accent-soft: #24332d; --shot-edge: #3a4440; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151a18; --surface: #1e2522; --ink: #e8ece9; --muted: #9eaaa5; --line: #323b37;
+  --accent: #8fc7b3; --accent-soft: #24332d; --shot-edge: #3a4440; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--body); font-size: 16px; line-height: 1.75;
+  padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  word-break: keep-all;
+}
+.page { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+header { display: flex; flex-direction: column; gap: 14px; }
+.kicker { color: var(--accent); font-weight: 700; font-size: 14px; letter-spacing: .04em; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(26px, 5.4vw, 40px); line-height: 1.3; margin: 0; text-wrap: balance; }
+.lead { color: var(--muted); max-width: 36em; margin: 0; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+nav a { color: var(--accent); background: var(--accent-soft); text-decoration: none; padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 500; }
+nav a:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+section { display: flex; flex-direction: column; gap: 20px; border-top: 1px solid var(--line); padding-top: 28px; }
+h2 { font-family: var(--display); font-size: 24px; line-height: 1.35; margin: 0; text-wrap: balance; }
+section > p { margin: 0; max-width: 38em; }
+ul { margin: 0; padding-left: 1.2em; max-width: 38em; display: flex; flex-direction: column; gap: 6px; }
+li::marker { color: var(--accent); }
+b { font-weight: 700; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px; align-items: start; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--shot-edge); border-radius: 18px; background: var(--surface); }
+figure.wide { grid-column: span 2; }
+figure.wide img { border-radius: 14px; }
+figcaption { font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.note { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; font-size: 14.5px; color: var(--muted); max-width: 38em; }
+footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 13.5px; color: var(--muted); }
+@media (max-width: 420px) { figure.wide { grid-column: span 1; } }
+</style>
+
+<div class="page">
+  <header>
+    <div class="kicker">기능 안내서 · 버전 1.2</div>
+    <h1>출처모를당신의그텍스트파일 내가읽어줄게요 텍스트뷰어</h1>
+    <p class="lead">휴대폰과 태블릿에 들어 있는 txt 파일을 모두 찾아 주고, 편하게 읽게 해 주고, 화면을 꺼도 소리 내어 읽어 주는 뷰어입니다. 어디서 받았는지 기억나지 않는 파일도 서재에 다 모입니다.</p>
+    <nav aria-label="차례">
+      <a href="#library">서재</a>
+      <a href="#zip">압축파일</a>
+      <a href="#reading">읽기</a>
+      <a href="#look">화면 꾸미기</a>
+      <a href="#paging">넘기는 방식</a>
+      <a href="#tts">읽어주기</a>
+      <a href="#text">글자가 깨질 때</a>
+      <a href="#ads">광고</a>
+      <a href="#permission">권한</a>
+    </nav>
+  </header>
+
+  <section id="library">
+    <h2>서재: 기기 안의 txt 를 한곳에</h2>
+    <p>앱을 켜면 기기 전체에서 txt 파일과 zip 압축파일을 찾아 목록으로 보여 줍니다. 폴더를 일일이 찾아 들어갈 필요가 없습니다.</p>
+    <ul>
+      <li><b>읽기 상태를 자동으로 기억합니다.</b> 안 읽음, 읽는 중(진행률 표시), 다 읽음으로 나뉘고, 위쪽 단추로 골라 볼 수 있습니다.</li>
+      <li><b>정렬과 검색.</b> 이름순, 최근 읽은 순, 파일 수정일순, 크기순으로 정렬하고 파일 이름으로 검색합니다.</li>
+      <li><b>길게 누르면</b> 안 읽음으로 되돌리기, 다 읽음으로 표시, 그 폴더 숨기기를 할 수 있습니다.</li>
+      <li>태블릿처럼 넓은 화면에서는 목록이 여러 줄로 바뀝니다.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/library.jpg" alt="서재 화면. 파일 목록과 읽기 상태, 아래쪽 광고 자리가 보인다" width="540" height="1200"><figcaption>서재. 읽는 중인 책은 진행률 막대가 보입니다.</figcaption></figure>
+      <figure><img src="img/sort.jpg" alt="정렬 메뉴가 열린 서재 화면" width="540" height="1200"><figcaption>오른쪽 위 정렬 메뉴.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="zip">
+    <h2>압축파일: 풀지 않고 들여다보기</h2>
+    <p>zip 파일을 누르면 안에 든 파일 목록과 크기를 보여 줍니다. txt 를 누르면 그 파일만 꺼내서 바로 열고, 아래 단추로 txt 를 한꺼번에 꺼낼 수도 있습니다.</p>
+    <ul>
+      <li>꺼낸 파일은 압축파일 옆에 같은 이름의 폴더로 저장됩니다.</li>
+      <li>예전 Windows 에서 만든 한글 이름 압축파일도 이름이 깨지지 않게 읽습니다.</li>
+      <li>암호가 걸린 압축파일과 rar·7z 형식은 지원하지 않습니다.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/zip.jpg" alt="압축파일 안의 파일 목록을 보여 주는 창" width="540" height="1200"><figcaption>압축파일 내용 보기. txt 가 아닌 파일은 흐리게 표시됩니다.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="reading">
+    <h2>읽기: 읽던 곳에서 다시</h2>
+    <p>책을 열면 지난번에 읽던 자리에서 이어집니다. 읽는 동안에는 글만 보이고, 화면 가운데를 누르면 메뉴가 나타납니다.</p>
+    <ul>
+      <li><b>아래 정보줄</b>에 지금 장의 제목, 진행률, 시계, 배터리가 작게 표시됩니다.</li>
+      <li><b>목차</b>는 "제1화", "1장" 같은 제목을 자동으로 찾아 만듭니다. 누르면 그 자리로 이동합니다.</li>
+      <li><b>책갈피</b>를 꽂아 두고 목차 창의 책갈피 탭에서 다시 찾아갑니다.</li>
+      <li><b>본문 검색</b>과, 아래 막대를 끌어 원하는 위치로 바로 가는 기능이 있습니다.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/reader.jpg" alt="본문만 보이는 읽기 화면" width="540" height="1200"><figcaption>읽기 화면.</figcaption></figure>
+      <figure><img src="img/menu.jpg" alt="위아래에 메뉴가 나타난 읽기 화면" width="540" height="1200"><figcaption>가운데를 누르면 나오는 메뉴. 위에는 검색·목차·책갈피, 아래에는 재생과 설정.</figcaption></figure>
+      <figure><img src="img/toc.jpg" alt="목차 창. 12개의 장과 각 위치가 보인다" width="540" height="1200"><figcaption>자동으로 만들어진 목차.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="look">
+    <h2>화면 꾸미기: 눈에 편한 대로</h2>
+    <p>설정(톱니바퀴)의 "화면" 탭에서 글과 바탕을 원하는 대로 바꿉니다. 바꾸는 즉시 뒤의 본문에 반영됩니다.</p>
+    <ul>
+      <li><b>테마 6가지</b>와, 글자색·배경색을 색조·채도·밝기로 직접 정하는 기능.</li>
+      <li><b>다크 모드 따라가기.</b> 낮용 색과 밤용 색을 따로 기억해 두고, 휴대폰이 다크 모드가 되면 자동으로 바뀝니다.</li>
+      <li><b>글꼴</b>은 고딕·명조·고정폭 가운데 고르거나, 가지고 있는 글꼴 파일을 추가합니다.</li>
+      <li>글자 크기, 줄 간격, 문단 간격, 좌우 여백, 굵게, 양쪽 정렬, 첫 줄 들여쓰기.</li>
+      <li>화면 밝기를 휴대폰과 별개로 정할 수 있습니다.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/theme.jpg" alt="테마를 고르는 설정 화면" width="540" height="1200"><figcaption>테마와 색상.</figcaption></figure>
+      <figure><img src="img/font.jpg" alt="글꼴과 글자 크기 설정 화면" width="540" height="1200"><figcaption>글꼴과 글자 배치.</figcaption></figure>
+      <figure><img src="img/dark.jpg" alt="어두운 바탕의 읽기 화면" width="540" height="1200"><figcaption>다크 모드에서의 읽기 화면.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="paging">
+    <h2>넘기는 방식: 손에 맞게</h2>
+    <p>"넘김" 탭에서 세로 스크롤과 페이지 넘김 가운데 고릅니다. 페이지 넘김에서는 넘김 효과를 고를 수 있고, 넓은 화면에서는 두 쪽으로 볼 수 있습니다.</p>
+    <ul>
+      <li><b>누르는 자리 배치 4가지.</b> 왼손·오른손 어느 쪽으로 잡아도 편하게 이전·다음 자리를 바꿉니다.</li>
+      <li><b>볼륨키로 넘기기.</b> 전화가 오거나 음악·영상 소리가 나는 중에는 볼륨키가 원래대로 음량을 조절합니다.</li>
+      <li><b>자동 스크롤</b>과 속도 조절, 왼쪽 가장자리를 쓸어 밝기 조절.</li>
+      <li>화면 방향 고정, 전체 화면, 읽는 동안 화면 켜 두기.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/tap.jpg" alt="화면을 눌렀을 때의 동작을 고르는 설정" width="540" height="1200"><figcaption>누르는 자리 배치.</figcaption></figure>
+      <figure><img src="img/nav.jpg" alt="볼륨키 넘기기와 화면 방향 설정" width="540" height="1200"><figcaption>조작과 화면 설정.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="tts">
+    <h2>읽어주기: 화면을 꺼도 계속</h2>
+    <p>재생 단추를 누르면 지금 보던 문단부터 소리 내어 읽어 줍니다. 읽고 있는 문단이 표시되고, 화면도 따라 움직입니다.</p>
+    <ul>
+      <li><b>앱을 내리거나 화면을 꺼도 계속 읽습니다.</b> 알림창과 이어폰 단추로 재생·일시정지·이전·다음을 조작합니다.</li>
+      <li><b>목소리</b>는 기기에 설치된 음성(예: Google 음성 서비스)을 씁니다. 여러 목소리를 눌러서 미리 들어 보고 고릅니다. 추가 요금은 없습니다.</li>
+      <li>속도와 음높이 조절, ★·※ 같은 장식 기호 건너뛰기.</li>
+      <li><b>취침 타이머</b> 15·30·60·90분.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/tts.jpg" alt="읽고 있는 문단이 회색으로 표시된 화면" width="540" height="1200"><figcaption>읽는 중인 문단이 표시됩니다.</figcaption></figure>
+      <figure><img src="img/voice.jpg" alt="목소리와 속도를 고르는 설정 화면" width="540" height="1200"><figcaption>목소리, 속도, 취침 타이머.</figcaption></figure>
+      <figure class="wide"><img src="img/notification.jpg" alt="알림창의 재생 조작 카드" width="540" height="265"><figcaption>알림창의 재생 조작. 책 제목과 진행 위치가 함께 보입니다.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="text">
+    <h2>글자가 깨질 때</h2>
+    <p>오래된 txt 파일은 저장 방식(인코딩)이 제각각입니다. 앱이 자동으로 알아내지만, 글자가 깨져 보이면 "텍스트" 탭에서 직접 고를 수 있습니다. 고른 값은 그 파일에만 적용됩니다.</p>
+    <ul>
+      <li>UTF-8, 한글(CP949/EUC-KR), UTF-16, 일본어, 중국어 간체·번체.</li>
+      <li><b>강제 줄바꿈 이어 붙이기.</b> 일정한 글자 수마다 줄이 끊겨 있는 파일을 문단 단위로 다시 붙여 보여 줍니다. 원본 파일은 건드리지 않습니다.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/encoding.jpg" alt="인코딩을 고르는 설정 화면" width="540" height="1200"><figcaption>인코딩과 줄바꿈 정리.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="ads">
+    <h2>광고와 광고 제거</h2>
+    <p>광고는 서재 화면 맨 아래의 배너 한 줄뿐입니다. 책을 읽는 화면과 읽어주기 중에는 광고가 나오지 않습니다.</p>
+    <ul>
+      <li>정렬 메뉴 맨 아래의 "광고 제거"에서 한 번 구매하면 배너가 계속 나오지 않습니다.</li>
+      <li>같은 Google 계정이면 휴대폰을 바꾸거나 다시 설치해도 "구매 복원"으로 되살릴 수 있습니다.</li>
+    </ul>
+    <div class="shots">
+      <figure><img src="img/removeads.jpg" alt="광고 제거 안내 창" width="540" height="1200"><figcaption>광고 제거 창. 서재 화면의 배너는 시험용 광고입니다.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="permission">
+    <h2>권한 안내</h2>
+    <ul>
+      <li><b>모든 파일에 대한 접근.</b> 기기 안의 txt·zip 파일을 찾아 목록으로 보여 주고, zip 에서 꺼낸 txt 를 저장하는 데만 씁니다. 처음 켤 때 한 번 허용하면 됩니다.</li>
+      <li><b>알림.</b> 읽어주기 재생 조작을 알림창에 표시합니다.</li>
+      <li>읽은 책, 파일 내용, 읽던 위치와 설정은 기기 안에만 저장되고 밖으로 보내지 않습니다. 인터넷은 서재의 광고를 받아 오는 데만 씁니다.</li>
+    </ul>
+    <div class="note">Android 8.0 이상의 휴대폰과 태블릿에서 쓸 수 있습니다.</div>
+  </section>
+
+  <footer>화면 속 소설과 메모는 이 안내서를 위해 직접 쓴 예시 글이며, 에뮬레이터(Android 15)에서 찍었습니다.</footer>
+</div>
