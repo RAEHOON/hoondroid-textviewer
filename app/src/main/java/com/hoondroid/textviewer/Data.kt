@@ -156,8 +156,19 @@ object Store {
     val bookmarks = MutableStateFlow<Map<String, List<Bookmark>>>(emptyMap())
     /** 파일별로 직접 지정한 인코딩 (없으면 자동 판별) */
     val encodings = MutableStateFlow<Map<String, String>>(emptyMap())
-    /** 목록에서 숨긴 폴더 */
+    /** 서재에서 뺀 폴더 (그 폴더 바로 안의 파일만 해당, 하위 폴더는 따로 정한다) */
     val hiddenFolders = MutableStateFlow<Set<String>>(emptySet())
+    /** 이 크기(KB)보다 작은 txt 는 서재에서 감춘다. 0 이면 감추지 않는다 */
+    val minKb = MutableStateFlow(0)
+    /** 새로 발견된 폴더를 자동으로 서재에 넣을지 */
+    val autoInclude = MutableStateFlow(true)
+    /** 처음 검색이 끝난 뒤 '서재 폴더 관리'를 한 번 보여 줬는지 */
+    var folderIntroShown = false
+        private set
+    /** 서재를 폴더를 따라 들어가며 볼지 (끄면 모든 파일을 한 목록으로) */
+    val folderView = MutableStateFlow(true)
+    /** 폴더 보기에서 마지막으로 보던 폴더 */
+    val lastDir = MutableStateFlow("")
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("store", Context.MODE_PRIVATE)
@@ -193,6 +204,28 @@ object Store {
             val arr = JSONArray(prefs.getString("hidden", "[]")!!)
             hiddenFolders.value = List(arr.length()) { arr.getString(it) }.toSet()
         }
+        minKb.value = prefs.getInt("minKb", 0)
+        autoInclude.value = prefs.getBoolean("autoInclude", true)
+        folderIntroShown = prefs.getBoolean("folderIntro", false)
+        folderView.value = prefs.getBoolean("folderView", true)
+        lastDir.value = prefs.getString("lastDir", "") ?: ""
+    }
+
+    /** 지금까지 검색에서 한 번이라도 나온 폴더 */
+    fun knownFolders(): Set<String> = prefs.getStringSet("knownFolders", emptySet())!!.toSet()
+
+    fun rememberFolders(all: Set<String>) {
+        prefs.edit().putStringSet("knownFolders", all).apply()
+    }
+
+    fun setFolderView(on: Boolean) {
+        folderView.value = on
+        prefs.edit().putBoolean("folderView", on).apply()
+    }
+
+    fun setLastDir(dir: String) {
+        lastDir.value = dir
+        prefs.edit().putString("lastDir", dir).apply()
     }
 
     fun update(f: ReaderSettings.() -> ReaderSettings) {
@@ -246,7 +279,24 @@ object Store {
     }
 
     fun hideFolder(folder: String) = setHidden(hiddenFolders.value + folder)
+    fun showFolder(folder: String) = setHidden(hiddenFolders.value - folder)
+    fun hideFolders(folders: Collection<String>) = setHidden(hiddenFolders.value + folders)
     fun unhideAll() = setHidden(emptySet())
+
+    fun setMinKb(kb: Int) {
+        minKb.value = kb
+        prefs.edit().putInt("minKb", kb).apply()
+    }
+
+    fun setAutoInclude(on: Boolean) {
+        autoInclude.value = on
+        prefs.edit().putBoolean("autoInclude", on).apply()
+    }
+
+    fun markFolderIntroShown() {
+        folderIntroShown = true
+        prefs.edit().putBoolean("folderIntro", true).apply()
+    }
 
     private fun setHidden(set: Set<String>) {
         hiddenFolders.value = set
@@ -343,6 +393,18 @@ object Library {
                     }
                 }
                 found.sortBy { it.name.lowercase() }
+                // '새 폴더 자동으로 넣기'를 껐으면, 지난번 검색에 없던 폴더는 뺀 상태로 시작한다
+                // 한 번이라도 본 폴더는 기억해 둔다. 검색이 한 번 덜 됐다가 다시 잡힌 폴더를
+                // '새 폴더'로 잘못 알고 빼 버리지 않기 위해서다.
+                val before = files.value
+                val hadHistory = scannedOnce || before.isNotEmpty()
+                val known = Store.knownFolders() + before.map { it.folder }
+                val now = found.mapTo(HashSet()) { it.folder }
+                if (!Store.autoInclude.value && hadHistory) {
+                    val fresh = now - known
+                    if (fresh.isNotEmpty()) Store.hideFolders(fresh)
+                }
+                Store.rememberFolders(known + now)
                 files.value = found
                 scannedOnce = true
                 runCatching {

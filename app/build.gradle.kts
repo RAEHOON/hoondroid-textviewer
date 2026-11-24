@@ -19,8 +19,8 @@ android {
         applicationId = "com.hoondroid.textviewer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 8
+        versionName = "1.6"
     }
     signingConfigs {
         if (keystoreFile.exists()) create("release") {

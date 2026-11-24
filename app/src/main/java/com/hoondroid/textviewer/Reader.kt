@@ -28,6 +28,19 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -319,6 +332,7 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
     var showSettings by remember { mutableStateOf(false) }
     var showNav by remember { mutableStateOf(false) }       // 목차·책갈피
     var showSearch by remember { mutableStateOf(false) }
+    var showPageJump by remember { mutableStateOf(false) }
     var prevPosition by remember { mutableStateOf<Int?>(null) }
     var autoScroll by remember { mutableStateOf(false) }
     var liveBrightness by remember { mutableStateOf<Float?>(null) }   // 가장자리를 쓰는 동안의 밝기
@@ -347,7 +361,8 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
         moveTo(to)
     }
     LaunchedEffect(prevPosition) {
-        if (prevPosition != null) { delay(20_000); prevPosition = null }
+        // 잘못 이동했을 때 바로 누르라고 있는 버튼이라 잠깐만 보여 준다
+        if (prevPosition != null) { delay(6_000); prevPosition = null }
     }
 
     // 읽는 위치 저장 (잠깐 멈추면 기록)
@@ -431,7 +446,87 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
         )
     }
     val highlight = textColor.copy(alpha = 0.13f)
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    // 키보드가 올라와도 본문 크기는 그대로 둔다 (크기가 바뀌면 쪽을 처음부터 다시 나눠야 한다)
+    // 키보드가 떠 있는 동안에는 아래 내비게이션 영역 높이도 달라지므로, 키보드가 뜨기 전 값을 붙잡아 둔다.
+    val liveInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime).asPaddingValues()
+    val insetDir = LocalLayoutDirection.current
+    val nowInsets = PaddingValues.Absolute(
+        left = liveInsets.calculateLeftPadding(insetDir),
+        top = liveInsets.calculateTopPadding(),
+        right = liveInsets.calculateRightPadding(insetDir),
+        bottom = liveInsets.calculateBottomPadding(),
+    )
+    val imeOpen = WindowInsets.ime.getBottom(density) > 0
+    val heldInsets = remember { mutableStateOf<PaddingValues?>(null) }
+    val insets = if (imeOpen) heldInsets.value ?: nowInsets else nowInsets
+    if (!imeOpen) SideEffect { heldInsets.value = nowInsets }
+
+    // ── 쪽수: 지금 화면 크기·글자 모양으로 문서 전체를 쪽으로 나눈 결과 ──
+    // 큰 파일은 시간이 걸리므로 화면이 멈추지 않게 조금씩 나눠 계산하고, 끝나기 전에는 % 로만 보여 준다.
+    var bodySize by remember { mutableStateOf(IntSize.Zero) }
+    val indexMeasurer = rememberTextMeasurer(cacheSize = 0)
+    val marginPx = with(density) { settings.margin.dp.toPx() }
+    val textWidth = if (bodySize.width > 0) maxOf(1, (bodySize.width / columns - 2 * marginPx).toInt()) else 0
+    val gapPx = with(density) { settings.paraSpacing.dp.toPx() }
+    val blankPx = with(density) { (settings.fontSize * 0.7f).dp.toPx() }
+    val pageStarts by produceState<List<Pos>?>(null, doc, style, textWidth, bodySize.height, gapPx, blankPx, settings.charWrap) {
+        // 화면 크기나 글자 모양이 바뀌어 다시 셀 때는, 새 결과가 나올 때까지 직전 쪽수를 그대로 보여 준다.
+        // (키보드가 뜨면 아래 시스템 영역 크기가 바뀌어 다시 세게 되는데, 그때 쪽 이동 창이 닫히면 안 된다)
+        if (textWidth <= 0 || bodySize.height <= 0 || total == 0) return@produceState
+        val pager = Paginator(doc, indexMeasurer, style, textWidth, bodySize.height, gapPx, blankPx, settings.charWrap)
+        val out = ArrayList<Pos>()
+        var pos = Pos(0, 0)
+        var sliceStart = System.nanoTime()
+        while (pos.para < total) {
+            out += pos
+            val next = pager.pageFrom(pos).end
+            if (next == pos) break
+            pos = next
+            if (System.nanoTime() - sliceStart > 8_000_000) {
+                withFrameNanos { }
+                sliceStart = System.nanoTime()
+            }
+        }
+        value = out
+    }
+
+    // 스크롤 방식에서 화면 맨 위에 걸친 줄을 알아내기 위한 문단 하나짜리 캐시
+    val lineCache = remember(style, textWidth, settings.charWrap) { arrayOfNulls<Any>(2) }
+    fun layoutOf(i: Int): TextLayoutResult? {
+        if (textWidth <= 0 || i !in 0 until total || doc.paras[i].isEmpty()) return null
+        if (lineCache[0] == i) return lineCache[1] as TextLayoutResult
+        val text = if (settings.charWrap) charWrapped(doc.paras[i]) else doc.paras[i]
+        val l = indexMeasurer.measure(text, style, constraints = Constraints.fixedWidth(textWidth))
+        lineCache[0] = i
+        lineCache[1] = l
+        return l
+    }
+    /** 지금 보고 있는 쪽 (0부터). 아직 계산 중이면 null */
+    val pageNo by remember(lineCache, gapPx, paged) {
+        derivedStateOf {
+            val starts = pageStarts ?: return@derivedStateOf null
+            val pos = if (paged) anchor else {
+                val i = listState.firstVisibleItemIndex
+                val l = layoutOf(i)
+                val y = (listState.firstVisibleItemScrollOffset - gapPx / 2 + 1f).coerceAtLeast(0f)
+                Pos(i, l?.getLineForVerticalPosition(y) ?: 0)
+            }
+            pageOf(starts, pos)
+        }
+    }
+    val pageCount = pageStarts?.size
+
+    fun jumpToPage(page: Int, hideBars: Boolean) {
+        val starts = pageStarts ?: return
+        if (starts.isEmpty()) return
+        val pos = starts[page.coerceIn(0, starts.lastIndex)]
+        if (current != pos.para) prevPosition = current
+        if (hideBars) barsVisible = false
+        if (paged) anchor = pos else {
+            val offset = if (pos.line == 0) 0 else ((layoutOf(pos.para)?.getLineTop(pos.line) ?: 0f) + gapPx / 2).toInt()
+            scope.launch { listState.scrollToItem(pos.para, offset) }
+        }
+    }
     val pageOverlapPx = with(density) { (settings.fontSize * settings.lineHeight).sp.toPx() }
 
     /** 한 화면 넘기기 (탭, 볼륨키, 리모컨) */
@@ -538,7 +633,7 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
                 bottom = insets.calculateBottomPadding(),
             )
         ) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { bodySize = it }) {
                 when {
                     total == 0 -> Text("내용이 없는 파일입니다.", style = style, modifier = Modifier.align(Alignment.Center))
                     paged -> PagedBody(
@@ -577,7 +672,7 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
                     }
                 }
             }
-            if (settings.statusBar) StatusLine(doc, chapters, current, total, textColor, settings.margin)
+            if (settings.statusBar) StatusLine(doc, chapters, current, total, pageNo, pageCount, textColor, settings.margin)
         }
 
         // 왼쪽 가장자리를 위아래로 쓸어 밝기 조절
@@ -656,6 +751,10 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
                     current = current,
                     total = total,
                     onJump = { jumpTo(it, hideBars = false) },
+                    pageNo = pageNo,
+                    pageCount = pageCount,
+                    onJumpPage = { jumpToPage(it, hideBars = false) },
+                    onAskPage = { showPageJump = true },
                     speaking = speaking,
                     ttsActive = mine,
                     onToggleTts = { toggleTts() },
@@ -675,11 +774,79 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
     if (showSettings) SettingsSheet(doc) { showSettings = false }
     if (showNav) NavSheet(doc, marks, current, onJump = { showNav = false; jumpTo(it) }) { showNav = false }
     if (showSearch) SearchSheet(doc, onJump = { showSearch = false; jumpTo(it) }) { showSearch = false }
+    val count = pageCount
+    if (showPageJump && count != null && count > 0) {
+        PageJumpDialog(
+            current = pageNo ?: 0,
+            count = count,
+            onJump = { showPageJump = false; jumpToPage(it, hideBars = true) },
+            onDismiss = { showPageJump = false },
+        )
+    }
+}
+
+/** [starts] (쪽마다의 시작 위치) 에서 [pos] 가 들어 있는 쪽 번호 (0부터) */
+private fun pageOf(starts: List<Pos>, pos: Pos): Int {
+    var lo = 0
+    var hi = starts.size - 1
+    var found = 0
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val s = starts[mid]
+        if (s.para < pos.para || (s.para == pos.para && s.line <= pos.line)) {
+            found = mid
+            lo = mid + 1
+        } else hi = mid - 1
+    }
+    return found
+}
+
+/** 쪽 번호를 직접 입력해서 이동 */
+@Composable
+private fun PageJumpDialog(current: Int, count: Int, onJump: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val n = text.toIntOrNull()
+    val valid = n != null && n in 1..count
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("쪽 이동") },
+        text = {
+            Column {
+                Text(
+                    "지금 ${current + 1}쪽 · 전체 ${count}쪽",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { v -> text = v.filter { it.isDigit() }.take(7) },
+                    label = { Text("이동할 쪽 (1~$count)") },
+                    singleLine = true,
+                    isError = text.isNotEmpty() && !valid,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { if (valid) onJump(n!! - 1) }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+                Row {
+                    TextButton(onClick = { onJump(0) }) { Text("처음") }
+                    TextButton(onClick = { onJump(count / 2) }) { Text("가운데") }
+                    TextButton(onClick = { onJump(count - 1) }) { Text("끝") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onJump(n!! - 1) }, enabled = valid) { Text("이동") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+    )
 }
 
 /** 본문 아래 한 줄: 지금 챕터 · 진행률 · 시계 · 배터리 */
 @Composable
-private fun StatusLine(doc: Doc, chapters: List<Int>, current: Int, total: Int, color: Color, margin: Float) {
+private fun StatusLine(
+    doc: Doc, chapters: List<Int>, current: Int, total: Int, pageNo: Int?, pageCount: Int?, color: Color, margin: Float,
+) {
     val ctx = LocalContext.current
     val clock by produceState("") {
         val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -705,7 +872,8 @@ private fun StatusLine(doc: Doc, chapters: List<Int>, current: Int, total: Int, 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(chapter, color = dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text("$percent%  ·  $clock", color = dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+        val where = if (pageNo != null && pageCount != null) "${pageNo + 1} / ${pageCount}쪽" else "$percent%"
+        Text("$where  ·  $clock", color = dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -714,6 +882,10 @@ private fun BottomBar(
     current: Int,
     total: Int,
     onJump: (Int) -> Unit,
+    pageNo: Int?,                  // null = 쪽수 계산 중 (그동안은 문단 기준으로 이동)
+    pageCount: Int?,
+    onJumpPage: (Int) -> Unit,
+    onAskPage: () -> Unit,
     speaking: Boolean,
     ttsActive: Boolean,
     onToggleTts: () -> Unit,
@@ -724,20 +896,24 @@ private fun BottomBar(
     onSettings: () -> Unit,
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val shown = dragging?.roundToInt() ?: current
-    val percent = if (total <= 1) 100 else shown * 100 / (total - 1)
+    val byPage = pageNo != null && pageCount != null
+    val max = if (byPage) pageCount!! - 1 else total - 1          // 막대의 끝 값
+    val now = if (byPage) pageNo!! else current
+    val shown = (dragging?.roundToInt() ?: now).coerceIn(0, maxOf(0, max))
+    val percent = if (max <= 0) 100 else shown * 100 / max
 
     Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        if (total > 1) {
+        if (max > 0) {
             Slider(
-                value = dragging ?: current.toFloat(),
+                colors = appSliderColors(),
+                value = dragging ?: now.toFloat(),
                 onValueChange = { dragging = it },
                 onValueChangeFinished = {
                     val target = dragging?.roundToInt()
                     dragging = null
-                    if (target != null) onJump(target)
+                    if (target != null) { if (byPage) onJumpPage(target) else onJump(target) }
                 },
-                valueRange = 0f..(total - 1).toFloat(),
+                valueRange = 0f..max.toFloat(),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -747,15 +923,27 @@ private fun BottomBar(
             }
             IconButton(onClick = onNext, enabled = ttsActive) { Icon(Icons.Filled.SkipNext, "다음 문단") }
             Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text("$percent%", style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                Text(
-                    "${if (total == 0) 0 else shown + 1} / $total",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+            // 쪽 번호를 누르면 번호를 직접 입력해서 이동할 수 있다
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = byPage, onClick = onAskPage),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text(
+                        if (byPage) "${shown + 1} / ${pageCount}쪽" else "$percent%",
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                    )
+                    Text(
+                        if (byPage) "$percent% · 눌러서 쪽 이동" else "쪽수 계산 중…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
+            Spacer(Modifier.weight(1f))
             if (autoScroll != null) {
                 IconButton(onClick = onAutoScroll) {
                     Icon(
@@ -1351,6 +1539,7 @@ private fun DisplaySettings(s: ReaderSettings) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilterChip(s.brightness < 0f, { Store.update { copy(brightness = -1f) } }, { Text("휴대폰과 같게") })
         Slider(
+            colors = appSliderColors(),
             value = if (s.brightness < 0f) 0.5f else s.brightness,
             onValueChange = { v -> Store.update { copy(brightness = v.coerceIn(0.01f, 1f)) } },
             valueRange = 0.01f..1f,
@@ -1379,7 +1568,7 @@ private fun SliderRow(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(72.dp))
-        Slider(value = value.coerceIn(range), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
+        Slider(colors = appSliderColors(), value = value.coerceIn(range), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
         Text(
             display,
             style = MaterialTheme.typography.bodyMedium,
