@@ -406,10 +406,26 @@ private fun ReaderContent(doc: Doc, settings: ReaderSettings, onBack: () -> Unit
     }
 
     // 읽는 문단이 화면 밖으로 나가면 따라간다
-    LaunchedEffect(ttsIndex, speaking) {
-        if (speaking && !isVisible(ttsIndex)) {
+    // 멈춰 있을 때도 맞춘다: 화면이 꺼져 있거나 앱이 뒤에 있는 동안에는 화면이 따라가지 못하므로,
+    // 그 사이에 알림·이어폰으로 멈추고 돌아오면 화면이 몇 쪽 전에 머물러 있게 된다.
+    // 단, 책을 막 열었을 때는 저장된 자리를 그대로 둔다 (멈춘 뒤 다른 곳을 읽다 닫았을 수 있다).
+    val ttsAtOpen = remember { Triple(ttsIndex, speaking, mine) }
+    LaunchedEffect(ttsIndex, speaking, mine) {
+        if (!speaking && Triple(ttsIndex, speaking, mine) == ttsAtOpen) return@LaunchedEffect
+        if (mine && !isVisible(ttsIndex)) {
             val to = ttsIndex.coerceIn(0, lastIndex)
-            if (paged) anchor = Pos(to, 0) else listState.animateScrollToItem(to)
+            if (paged) anchor = Pos(to, 0)
+            else if (speaking) listState.animateScrollToItem(to) else listState.scrollToItem(to)
+        }
+    }
+    // 화면이 따라가지 못한 사이에 읽어주기를 아예 닫은 경우: 마지막으로 읽던 문단(저장된 위치)으로 간다
+    var wasMine by remember { mutableStateOf(false) }
+    LaunchedEffect(mine) {
+        if (mine) wasMine = true
+        else if (wasMine) {
+            wasMine = false
+            val to = (Store.books.value[doc.path]?.index ?: return@LaunchedEffect).coerceIn(0, lastIndex)
+            if (!isVisible(to)) { if (paged) anchor = Pos(to, 0) else listState.scrollToItem(to) }
         }
     }
 
