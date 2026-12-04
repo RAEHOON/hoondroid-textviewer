@@ -1,10 +1,11 @@
 <resources>
     <!--
-        지금 값은 Google 이 공개한 "테스트 광고" ID 입니다 (누구나 쓰는 값, 수익 없음).
-        출시 전에 AdMob(https://admob.google.com)에서 앱을 등록하고 받은 내 ID 두 개로 바꿔야 합니다.
+        AdMob(https://admob.google.com)에 등록한 내 앱("텍뷰내꺼")의 실제 광고 ID 입니다. 출시용(release) 빌드에 들어갑니다.
         admob_app_id    : 앱 ID        (ca-app-pub-숫자~숫자)
-        admob_banner_id : 배너 광고 단위 ID (ca-app-pub-숫자/숫자)
+        admob_banner_id : 배너 광고 단위 ID (ca-app-pub-숫자/숫자) - 광고 단위 이름 "서재 배너"
+        시험용(debug) 빌드는 app/src/debug/res/values/ads.xml 의 테스트 광고 ID 를 대신 씁니다.
+        내 광고를 내가 누르면 AdMob 계정이 정지될 수 있으니, 시험은 debug 빌드로만 하세요.
     -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/9214589741</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-1503784011140211~6993225584</string>
+    <string name="admob_banner_id" translatable="false">ca-app-pub-1503784011140211/9371976913</string>
 </resources>
