@@ -1,8 +1,0 @@
-<resources>
-    <!--
-        시험용(debug) 빌드에서만 쓰는 값입니다. Google 이 공개한 "테스트 광고" ID 라서 수익이 없고,
-        눌러도 AdMob 계정에 문제가 생기지 않습니다. 실제 ID 는 app/src/main/res/values/ads.xml 에 있습니다.
-    -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/9214589741</string>
-</resources>

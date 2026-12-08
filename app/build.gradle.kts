@@ -60,8 +60,4 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.media:media:1.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // 광고(AdMob)
-    implementation("com.google.android.gms:play-services-ads:25.5.0")
-    // 위 라이브러리들이 오래된 fragment 1.1.0 을 끌고 와서 Play Console 이 경고한다. 앱에서 직접 쓰지는 않고 버전만 올린다.
-    implementation("androidx.fragment:fragment:1.8.9")
 }

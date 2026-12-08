@@ -360,7 +360,6 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                 },
             )
         },
-        bottomBar = { AdBanner() },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             if (!granted) {
