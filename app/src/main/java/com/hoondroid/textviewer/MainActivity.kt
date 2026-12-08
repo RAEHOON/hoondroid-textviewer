@@ -217,9 +217,6 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var zipFor by remember { mutableStateOf<TxtFile?>(null) }
-    val adsRemoved by Ads.removed.collectAsState()
-    var removeAds by remember { mutableStateOf(false) }
-    if (removeAds) RemoveAdsDialog(onDismiss = { removeAds = false })
     var folderManager by remember { mutableStateOf(false) }
     if (folderManager) FolderManagerDialog(allFiles, onDismiss = { folderManager = false })
     zipFor?.let { z -> ZipDialog(z, onDismiss = { zipFor = null }, onOpen = { p -> zipFor = null; onOpen(p) }) }
@@ -341,10 +338,6 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
                             DropdownMenuItem(
                                 text = { Text("서재 폴더 관리") },
                                 onClick = { folderManager = true; sortMenu = false },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (adsRemoved) "광고 제거됨" else "광고 제거") },
-                                onClick = { removeAds = true; sortMenu = false },
                             )
                             DropdownMenuItem(
                                 text = { Text("개인정보처리방침") },

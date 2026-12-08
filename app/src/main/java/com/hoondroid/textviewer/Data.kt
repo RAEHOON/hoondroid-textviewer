@@ -25,8 +25,6 @@ class App : Application() {
         super.onCreate()
         Store.init(this)
         Library.init(this)
-        Ads.init(this)
-        Billing.init(this)
     }
 }
 
